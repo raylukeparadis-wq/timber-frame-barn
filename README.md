@@ -1,2 +1,0 @@
-# timber-frame-barn
-Build
