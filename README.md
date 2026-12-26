@@ -1,0 +1,157 @@
+# Timber Frame Barn Designer
+
+An interactive designer for a timber-framed garage or barn: frame, joinery, cut sheets, bill of
+materials, purchase list and a 3D site view. It's one self-contained web page, with no server.
+
+## Layout
+
+- `src/` – the source: `index.html`, `styles.css` and the JavaScript modules (each under 500 lines)
+- `build.py` – bundles `src/` into one page
+- `dist/index.html` – the built page, for hosting as a website
+- `timber-frame-barn.html` – the same built page
+
+## Build
+
+    python3 build.py
+
+## Host on Cloudflare Pages from GitHub
+
+1. Put this folder in a GitHub repository (all files, including `build.py` and `src/`).
+2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, and pick the repository.
+3. Build settings:
+   - Framework preset: **None**
+   - Build command: `python3 build.py`
+   - Build output directory: `dist`
+4. Save and deploy. Every push to the main branch rebuilds and republishes the site.
+
+The page loads Three.js from cdnjs and fonts from Google Fonts; everything else is in the page.
+Designs are kept in the visitor's browser, and **Save design file** downloads a `.json` file.
+
+## Google Drive (save and open designs)
+
+On the hosted website, **File management** has **Save to Google Drive** and **Open from Google
+Drive**. They need three values from a Google Cloud project, pasted once into **Google Drive
+setup** on the page (they're kept in that browser, not in the code).
+
+1. Go to <https://console.cloud.google.com/> and create a project (any name).
+2. **APIs & Services → Library**: enable **Google Drive API** and **Google Picker API**.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding/Audience):
+   - User type **External**, app name, your email.
+   - Under **Data access**, add the scope `.../auth/drive.file`.
+   - Under **Audience**, add your Google account (and anyone else's) as a **test user**.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type **Web application**.
+   - **Authorized JavaScript origins**: your site, e.g. `https://your-project.pages.dev`
+     (and your custom domain, if you add one).
+   - Copy the **Client ID**.
+5. **Credentials → Create credentials → API key**. Restrict it: **Application restrictions →
+   Websites**, add `https://your-project.pages.dev/*`; **API restrictions → Google Picker API**.
+   Copy the **API key**.
+6. The **project number** is on the project's **Dashboard** (IAM & Admin → Settings).
+7. On your site: **File management → Google Drive setup**, paste the three values, and save.
+
+The first time you save or open, Google asks you to sign in and allow access. The site only
+gets the `drive.file` permission: it can see the files it saves and the files you pick, nothing
+else in your Drive.
+
+## Structural check
+The Structural check section checks every timber for dead load and roof snow (balanced and
+drifted) by the NDS allowable-stress method, with Massachusetts snow loads by town (780 CMR,
+10th edition, Table 301.2(2)). Code: src/structsolve.js (plane-frame solver), src/structcheck.js
+(loads, grades, plate/purlin/ridge spans), src/structbent.js (each bent as a frame),
+src/structui.js (settings, report, alert, "Size up the weak members"). It is a design aid for
+the engineer, not a substitute for stamped drawings; wind, racking and joints are not checked.
+
+## Upper door post ties
+
+"Upper door post tie" (Garage opening) adds a second short tie from each corner post to the outer
+door post beside it on the garage bent, in place of the knee braces at that bent's top corners. Its
+bottom height above the sill is set beside it; it is kept 1″ under the door headers and above the
+lower door post tie, and the note says when the height used differs from the one set. Not over
+full-height doors (no header to sit under). It is cut, joined and drawn like the lower tie (type
+dtie), and goes to the build viewer and the assembly puzzle as a door post tie.
+
+## Wider garage doors
+
+"Wall kept at each corner beside the doors" (Garage opening, inches, 24 by default) sets how much
+wall the doors leave at each corner; less wall lets the doors widen (about 9′ 11″ each for two doors
+on a 24′ barn at 13″). Door post ties are made down to 7″ clear between the corner post and the door
+post (a note gives their clear length, and warns below 10″); shorter than that they are left out.
+
+## Bent setups and assembly orders in the design
+
+The design keeps each bent's default supports and its assembly order from the bent assembly puzzle
+(settings `asm`, `src/asmdesign.js`). They go out in the build link, so the puzzle and the build
+viewer open with them on any device; the link also carries the design itself, so the puzzle can
+hand back a whole design file. Changes made in the puzzle come back either as that downloaded design
+file (Open design file), or pasted in File management with "Paste from the assembly puzzle" (from the
+puzzle's "Copy for the designer"); then save the design. "Clear setups and orders" removes them.
+
+## Transfer to the build
+In the Data tab, numbered steps take a finished design to the live build animation: save the
+design; choose the raising apparatus; work out each bent in the assembly puzzle; bring the
+puzzle's work back; save again; watch the build. Each button does the same as its twin elsewhere.
+
+Choosing the raising apparatus (`src/raise.js`): one rig raises both the front and back bents.
+Pick one, tap "Preview raising" to see it raise both bents in the build viewer (in a frame, over
+and over), then accept or decline it. Only one is accepted, kept as `S.raise` in the design and
+sent to the viewer and puzzle in the build link (`raise`, `methods`). "Change" reopens the
+choice; the accepted one stays until another is accepted.
+
+Each rig in the menu carries an estimated price tag ("≈ $2,200") with a "What's in the price"
+list (`RIG_PARTS` and `RIG_COMMON` in `src/raise.js`): materials bought new, steel parts made in
+your own shop, timber priced as bought lumber. Edit the numbers there to match your suppliers.
+
+## File names and the package
+Design files are named `<size>_D_<rig>_<YYMMDD_HHMM>.json` in Eastern time (`src/filenames.js`):
+the size index is a capital for the width (A = 12 … O = 40 ft) and a lower-case letter for the
+length (a = 12 … y = 60 ft), so 24 × 36 is `Gm`; the rig letter (`T`, `Q`, `S`, `A`, `W`) is left
+out until a raising apparatus is accepted. The smallest design is now 12 × 12, where the index
+starts. Every save to Google Drive is a new file.
+
+Transfer to the build, step 7, "Make the package" (`src/package.js`), saves
+`Gm_P_A_YYMMDD_HHMM.zip`: README.md, MANIFEST.txt (sizes and checksums), the design, one order
+file per bent that has an order (`Gm_O_A1_…json`, bent codes `A1 a2 a3 A4`: rig letter, capitals
+for the end bents, lower case for the inner ones), and links.txt (build viewer and puzzle on this
+design). It's only allowed once a raising apparatus is accepted. The zip is written in the browser.
+
+King posts now go to the puzzle and the build viewer as bent parts, standing on the collar. The
+slide track's price tag includes its holding struts, post brackets and outside guys (about $2,500).
+
+## Bays, roof done and the raising rig (2026-12-24)
+- **Bay lengths** (Dimensions): each bay can be set on its own, in inches from the front; the length
+  is their sum. "Equal bays", or moving the Length or Bays slider, goes back to equal bays. Every part
+  that runs bent to bent (plates, girts, purlins, ridge, braces, scarfs, the breezeway, back-to-back
+  bents, the 2D views) uses the real bay lengths (`src/bays.js`).
+- **Front-bay rule** (replaced 2026-12-26 by the tilt-fit check below).
+- **Grade** outside, below the slab, front and back (inches), sent to the build viewer.
+- **Roof done** (Roof section): the assembly puzzle and the package wait until it is tapped; changing a
+  roof setting clears it (`src/roofdone.js`).
+- **Raising apparatus**: quadrants or the axle rig, one rig for every bent, each shown with ✓ / ⚠ / ✗
+  per bent in raising order (front first) and a price tag; the preview plays every bent. The tripod,
+  slide track and counterweight rig are gone. Bent codes are all capitals: Q1 Q2 Q3 Q4.
+
+## Frame tilt, post hinges and 2″ tenons (2026-12-26)
+- **Tilt-fit check** (Dimensions, under the bays; `src/bayui.js`, `src/raisefit.js`, `src/tiltfit.js`):
+  each bent in raising order (front, back, then the inner bents from the back forward) goes up full
+  (framed whole), with its Q1 flat, or with its Q1 framed tilted at 21½° against brackets on the bent
+  beside it (no staging); the queens, collar, their braces and the king post of a bent that isn't full
+  go on by post hinge (H). Per bent: the gap where a tilted bent lies, and the exact fit check from the
+  rig pivot over the whole wind-up and let-down (⚠ under 4″, ✗ touching), the post hinge fit (a post's
+  length from the pin plus 6″ within the clear bay), floor gear, loads and the centre post's swing. With
+  equal 12′ bays (24 x 36) bent 2 is framed tilted; the front, back and bent 3 go up full.
+- **Raising apparatus**: each bent shows how it goes up; the price adds a pair of post hinges on rollers
+  (strut channels and roller trolleys) when a bent needs them and the frame-tilt brackets when a bent is
+  framed tilted (`src/raise.js`).
+- **Tenons are 2″ thick** everywhere except braces, wind braces and struts (angled tenons, 1½″):
+  cut sheets, joint sizes, cut drawings, tenon positions and the 3D tenons (`TEN_T`, `tenT()` in
+  `src/model.js`).
+- **Steel tie splices** are never less than the permanent splice: ⅜″ × 7″ × 36″ plates on both faces and
+  eight ¾″ through-bolts (`src/steelsplice.js`).
+
+## Snatch block floor gear and king posts by post hinge (2026-12-26, P1 and P2)
+- **P1** (`src/raisefit.js`): where the winch wouldn't fit 12″ beyond the eye plate, a 2-ton snatch block on the plate turns
+  the line back and the winch is bolted to the slab between the plate and the rig. The apparatus price adds the snatch
+  block and the winch's anchor bolts ($60) when a bent needs it (`src/raise.js`).
+- **P2**: a full bent under 4″ from the bent ahead goes up whole less its king post when that clears 4″; the king post
+  goes on by post hinge. The tilt-fit check and the apparatus menu show it as "full bent less its king post, then H".
